@@ -1,96 +1,106 @@
 #include <Arduino.h>
 #include <PPMReader.h>
 
-const int interruptPin = 2; // Pin for PPM signal input
-const int channelAmount = 10; // Number of channels in the PPM signal
+const int interruptPin = 2; 
+const int channelAmount = 10; 
 
-PPMReader ppm(interruptPin, channelAmount); // Create a PPMReader object with the interrupt pin and number of channels
+PPMReader ppmReader(interruptPin, channelAmount);
 
-int ch2_value;
-int ch4_value;
-int ch6_value;
-
-// Motor class  
 class Motor {
-public:
-  Motor(int pin) {
-    _pin = pin;
-  }
 
-  void write(int value) {
-    analogWrite(_pin, value);
-  }
+  public:
+    Motor(int pin, int dirPin) {
+      _pin = pin;
+      _dirPin = dirPin;
 
-private:
-  int _pin;
+      pinMode(_pin, OUTPUT);
+      pinMode(_dirPin, OUTPUT);
+    }
+    
+    void write(int value) {
+      if (value < 0) {
+        digitalWrite(_dirPin, HIGH);
+        value = -value;
+      } else {
+        digitalWrite(_dirPin, LOW);
+      }
+
+      analogWrite(_pin, value);
+    }
+    
+    void stop() {
+      analogWrite(_pin, 0);
+    }
+
+  private:
+    int _pin;
+    int _dirPin;
+
 };
 
-Motor leftMotor(3); // Create a Motor object for the left motor on pin 3
-Motor rightMotor(6); // Create a Motor object for the right motor on pin 6
-
-const int LEFT_DIR_PIN = 7; // Pin for left motor direction control
-const int RIGHT_DIR_PIN = 8; // Pin for right motor direction control
+Motor leftMotor(3, 7); // Motor pin 3, direction pin 7
+Motor rightMotor(6, 8); // Motor pin 6, direction pin 8
 
 void setup() {
-  // put your setup code here, to run once:
+
   Serial.begin(115200);
-  pinMode(LEFT_DIR_PIN, OUTPUT);
-  pinMode(RIGHT_DIR_PIN, OUTPUT);
+  leftMotor.stop();
+  rightMotor.stop();
+
 }
 
 void loop() {
-  // put your main code here, to run repeatedly:
-  ch2_value = ppm.latestValidChannelValue(2, 1500);
-  ch4_value = ppm.latestValidChannelValue(4, 1500);
-  ch6_value = ppm.latestValidChannelValue(6, 1500);
 
-  if(ch6_value == 1000) { //Autonomous mode enabled
+  int ch2_raw_val = ppmReader.latestValidChannelValue(2, 1500);
+  int ch4_raw_val = ppmReader.latestValidChannelValue(4, 1500);
+  int ch6_raw_val = ppmReader.latestValidChannelValue(6, 1500);
+
+  int ch2_filtered_val = round(ch2_raw_val/10.0) * 10;
+  int ch4_filtered_val = round(ch4_raw_val/10.0) * 10;
+  int ch6_filtered_val = round(ch6_raw_val/100.0) * 100;
+
+  int ch2_pwm = constrain(map(ch2_filtered_val, 1000, 2000, -255, 255), -255, 255);
+  int ch4_pwm = constrain(map(ch4_filtered_val, 1000, 2000, -255, 255), -255, 255);
+
+  if (ch6_filtered_val == 1000) {
     if (Serial.available()) {
-      char c = Serial.read();
-      if (c == 'f') { //Move forward
-        digitalWrite(LEFT_DIR_PIN, HIGH); // Set left motor direction to forward
-        digitalWrite(RIGHT_DIR_PIN, HIGH); // Set right motor direction to forward
+
+      char cmd = Serial.read();
+      
+      if (cmd == 'f') { //Move forward
         leftMotor.write(128);
         rightMotor.write(128);
-      }else if (c == 'r') { //Turn right
-        digitalWrite(LEFT_DIR_PIN, HIGH); // Set left motor direction to forward
-        digitalWrite(RIGHT_DIR_PIN, LOW); // Set right motor direction to backward
+      }else if (cmd == 'r') { //Turn right
         leftMotor.write(128);
+        rightMotor.write(-128);
+      }else if (cmd == 'l') { //Turn left
+        leftMotor.write(-128);
         rightMotor.write(128);
-      }else if (c == 'l') { //Turn left
-        digitalWrite(LEFT_DIR_PIN, LOW); // Set left motor direction to backward
-        digitalWrite(RIGHT_DIR_PIN, HIGH); // Set right motor direction to forward
-        leftMotor.write(128);
-        rightMotor.write(128);
-      }else if (c == 's') { //Stop
-        leftMotor.write(0);
-        rightMotor.write(0);
+      }else if (cmd == 's') { //Stop
+        leftMotor.stop();
+        rightMotor.stop();
+      }else {
+        Serial.println("Invalid command");
       }
     }
-  }else { //Autonomous mode disabled
-    if(ch2_value > 1500) { //Move forward
-      digitalWrite(LEFT_DIR_PIN, HIGH); // Set left motor direction to forward
-      digitalWrite(RIGHT_DIR_PIN, HIGH); // Set right motor direction to forward
-      leftMotor.write(map(ch2_value, 1500, 2000, 0, 255));
-      rightMotor.write(map(ch2_value, 1500, 2000, 0, 255));
-    }else if(ch2_value < 1500) { //Move backward
-      digitalWrite(LEFT_DIR_PIN, LOW); // Set left motor direction to backward
-      digitalWrite(RIGHT_DIR_PIN, LOW); // Set right motor direction to backward
-      leftMotor.write(map(ch2_value, 1000, 1500, 255, 0));
-      rightMotor.write(map(ch2_value, 1000, 1500, 255, 0));
-    }else if (ch4_value > 1500) { //Turn right
-      digitalWrite(LEFT_DIR_PIN, HIGH); // Set left motor direction to forward
-      digitalWrite(RIGHT_DIR_PIN, LOW); // Set right motor direction to backward
-      leftMotor.write(map(ch4_value, 1500, 2000, 0, 255));
-      rightMotor.write(map(ch4_value, 1500, 2000, 0, 255));
-    }else if (ch4_value < 1500) { //Turn left
-      digitalWrite(LEFT_DIR_PIN, LOW); // Set left motor direction to backward
-      digitalWrite(RIGHT_DIR_PIN, HIGH); // Set right motor direction to forward
-      leftMotor.write(map(ch4_value, 1000, 1500, 255, 0));
-      rightMotor.write(map(ch4_value, 1000, 1500, 255, 0));
-    }else { //Stop
-      leftMotor.write(0);
-      rightMotor.write(0);
+  } else {
+    if (ch2_pwm != 0 || ch4_pwm != 0) {
+      if (ch2_pwm > 0) {
+        leftMotor.write(ch2_pwm);
+        rightMotor.write(ch2_pwm);
+      } else if (ch2_pwm < 0) {
+        leftMotor.write(ch2_pwm);
+        rightMotor.write(ch2_pwm);
+      } else if (ch4_pwm > 0) {
+        leftMotor.write(ch4_pwm);
+        rightMotor.write(-ch4_pwm);
+      } else if (ch4_pwm < 0) {
+        leftMotor.write(-ch4_pwm);
+        rightMotor.write(ch4_pwm);
+      }
+    } else {
+      leftMotor.stop();
+      rightMotor.stop();
     }
   }
 }
