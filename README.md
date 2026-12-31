@@ -14,5 +14,5 @@ Library needed for "main_motor_control.cpp" and "led_test.cpp":
 
  - PPMReader by Aapo Nikkilä
 
-cp /usr/local/lib/python3*/site-packages/pyrealsense2* ~/cv_project/venv/lib/python3*/site-packages/
+find /usr/local/lib ~/librealsense/build -name "pyrealsense2*.so" -exec cp {} ~/carrier_robot/.venv/lib/python3*/site-packages/ \;
 sudo ldconfig
