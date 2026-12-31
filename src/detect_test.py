@@ -4,7 +4,8 @@ import pyrealsense2 as rs
 import numpy as np
 import serial
 
-ser = serial.Serial('COM4', baudrate=115200, timeout=1)  
+PORT = '/dev/serial/by-id/usb-Arduino__www.arduino.cc__0043_34331323735351F010B1-if00'
+ser = serial.Serial(PORT, baudrate=115200, timeout=1)  
 
 model = YOLO('yolo26n.pt')
 pipe = rs.pipeline()
@@ -14,6 +15,7 @@ width, height = 848, 480
 point = (width // 2, height // 2)
 
 closest_person_id = None
+center_pt = (0, 0)
 
 cfg.enable_stream(rs.stream.color, width, height, rs.format.bgr8, 30)
 cfg.enable_stream(rs.stream.depth, width, height, rs.format.z16, 30)
