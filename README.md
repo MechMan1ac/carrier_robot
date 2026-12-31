@@ -13,3 +13,6 @@ Library needed for "detect_test.py":
 Library needed for "main_motor_control.cpp" and "led_test.cpp":
 
  - PPMReader by Aapo Nikkilä
+
+cp /usr/local/lib/python3*/site-packages/pyrealsense2* ~/cv_project/venv/lib/python3*/site-packages/
+sudo ldconfig
