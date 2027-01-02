@@ -16,10 +16,6 @@ point = (width // 2, height // 2)
 
 closest_person_id = None
 center_pt = (0, 0)
-delta_x = 0
-delta_y = 0
-
-in_boundary = None
 
 cfg.enable_stream(rs.stream.color, width, height, rs.format.bgr8, 30)
 cfg.enable_stream(rs.stream.depth, width, height, rs.format.z16, 30)
@@ -62,30 +58,27 @@ while True:
 
             cx = max(0, min(center_pt[0], width - 1))
             cy = max(0, min(center_pt[1], height - 1))
-            
+
             person_distance = depth_frame.get_distance(cx, cy)
 
-            if 0 < person_distance < min_distance:
+            delta_x = cx - point[0]
+            
+            if 0.8 < person_distance < min_distance and -220 < delta_x < 220:
                 min_distance = person_distance
                 closest_person_id = track_id
                 closest_person_box = (x1, y1, x2, y2)
                 closest_person_center = (cx, cy)
                 target_person_distance = person_distance
-                closest_person_conf = conf
-                
-                delta_x = closest_person_center[0] - point[0]
-                delta_y = closest_person_center[1] - point[1]
-                
-            if -220 < delta_x < 220:
-                in_boundary = True
-            else:
-                in_boundary = False
+                closest_person_conf = conf    
                 
 
     camera_distance = depth_frame.get_distance(center_pt[0], center_pt[1])
 
-    if closest_person_box is not None and closest_person_center is not None and in_boundary:
+    if closest_person_box is not None and closest_person_center is not None:
         x1, y1, x2, y2 = closest_person_box
+        
+        closest_delta_x = closest_person_center[0] - point[0]
+        closest_delta_y = closest_person_center[1] - point[1]
         
         cv2.rectangle(color_image, (x1, y1), (x2, y2), (0, 255, 0), 2)
         cv2.line(color_image, point, closest_person_center, (0, 0, 255), 10)
@@ -94,18 +87,18 @@ while True:
 
         cv2.putText(color_image, "id: {}".format(closest_person_id), (x1, y1 - 40), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)
         cv2.putText(color_image, "conf: {:.2f}%".format(closest_person_conf*100), (x1, y1 - 10), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)
-        cv2.putText(color_image, "delta_x: {}px".format(delta_x), (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)
-        cv2.putText(color_image, "delta_y: {}px".format(delta_y), (10, 60), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)
+        cv2.putText(color_image, "delta_x: {}px".format(closest_delta_x), (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)
+        cv2.putText(color_image, "delta_y: {}px".format(closest_delta_y), (10, 60), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)
         cv2.putText(color_image, "{}m".format(round(target_person_distance, 2)), (closest_person_center[0] + 10, closest_person_center[1] + 10), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 255), 2)
 
-        if round(target_person_distance, 3) > 0.762 and round(camera_distance, 3) >= 0.762:
-            if 100 < delta_x < 220:
+        if round(target_person_distance, 2) > 0.8 and round(camera_distance, 2) >= 0.8:
+            if 100 < closest_delta_x < 220:
                 cv2.putText(color_image, "Turn Right", (10, 90), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)
                 ser.write(b'r') #Turn Right
-            elif -220 < delta_x < -100:
+            elif -220 < closest_delta_x < -100:
                 cv2.putText(color_image, "Turn Left", (10, 90), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)
                 ser.write(b'l') #Turn Left
-            elif -100 < delta_x < 100:
+            elif -100 < closest_delta_x < 100:
                 cv2.putText(color_image, "Go Straight", (10, 90), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)    
                 ser.write(b'f') #Move Forward
             else:
@@ -114,6 +107,7 @@ while True:
             cv2.putText(color_image, "Stop", (10, 90), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)
             ser.write(b's') #Stop!
     else:
+        cv2.putText(color_image, "Stop", (10, 90), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)
         ser.write(b's') #Stop!
 
     cv2.imshow("YOLO Live Depthcam", color_image)
