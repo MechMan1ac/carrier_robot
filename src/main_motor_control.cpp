@@ -71,14 +71,14 @@ void loop() {
       char cmd = Serial.read();
       
       if (cmd == 'f') { // Move forward
-        leftMotor.write(-128);
-        rightMotor.write(128);
+        leftMotor.write(-80);
+        rightMotor.write(80);
       }else if (cmd == 'r') { // Turn right
-        leftMotor.write(-128);
-        rightMotor.write(-128);
+        leftMotor.write(-80);
+        rightMotor.write(-80);
       }else if (cmd == 'l') { // Turn left
-        leftMotor.write(128);
-        rightMotor.write(128);
+        leftMotor.write(80);
+        rightMotor.write(80);
       }else if (cmd == 's') { //Stop
         leftMotor.stop();
         rightMotor.stop();
